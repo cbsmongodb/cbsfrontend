@@ -94,3 +94,14 @@
   50% { box-shadow: 0 0 0 5px rgba(63, 116, 214, 0.18); }
 }
 @media (prefers-reduced-motion: reduce) { .sb-emp.is-empty .gep .field-input { animation: none; } }
+
+/* editModalScroll: the drug list scrolls by itself; header and buttons stay in place */
+.et-modal { max-height: 94vh; display: flex; flex-direction: column; }
+.et-modal :has(> .et-modal-druglist) { min-height: 0; }
+.et-modal-druglist {
+  min-height: 0;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.et-modal:not(.sb-modal) .et-modal-druglist { max-height: min(52vh, 520px); }
