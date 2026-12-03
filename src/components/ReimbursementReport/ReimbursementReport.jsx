@@ -92,7 +92,7 @@ export default function ReimbursementReport() {
         try {
           const e = await apiFetch(`/api/reports/reimbursement/edits?month=${ym}`)
           setEdits(Object.fromEntries((e.edits || []).map((x) => [x.employee, x])))
-          setEditMonth({ ym, closed: !!e.closed })
+          setEditMonth({ ym, closed: !!e.closed, canEdit: !!e.canEdit })
         } catch {
           setEdits({})
           setEditMonth(null)
@@ -365,7 +365,7 @@ export default function ReimbursementReport() {
                     <ReimbEditCell
                       row={r}
                       month={editMonth?.ym}
-                      canEdit={!!editMonth?.closed && !!r.employeeId}
+                      canEdit={!!editMonth?.canEdit && !!r.employeeId}
                       locale={locale}
                       onChange={(id, e) => setEdits((x) => { const n = { ...x }; if (e) n[id] = e; else delete n[id]; return n })}
                     />
