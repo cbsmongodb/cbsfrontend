@@ -14,6 +14,13 @@ import ReimbEditCell, { RE_TXT } from './ReimbEditCell'
 const LOCALE_TAG = { ka: 'ka-GE', en: 'en-GB', ru: 'ru-RU' }
 const localeTag = (locale) => LOCALE_TAG[locale] || 'ka-GE'
 
+// byGroups: texts of the "by groups" view
+const GR_TXT = {
+  ka: { view: 'ჯგუფების მიხედვით', other: 'სხვა', head: 'დივიზიონის ხელმძღვანელი', noGroup: 'ჯგუფის გარეშე', people: 'კაცი' },
+  en: { view: 'By groups', other: 'Other', head: 'Division head', noGroup: 'No group', people: 'people' },
+  ru: { view: 'По группам', other: 'Другие', head: 'Руководитель дивизиона', noGroup: 'Без группы', people: 'чел.' },
+}
+
 const pad2 = (n) => String(n).padStart(2, '0')
 function toInputDate(d) {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
@@ -42,7 +49,8 @@ export default function ReimbursementReport() {
   const [search, setSearch] = useState('')
   const [divisionId, setDivisionId] = useState('')
   const [divisions, setDivisions] = useState([])
-  const [view, setView] = useState('details') // details | employees
+  const [view, setView] = useState('details') // details | employees | groups
+  const [org, setOrg] = useState(null) // byGroups: { blocks, people }
   const [page, setPage] = useState(0)
 
   const [rows, setRows] = useState([])
@@ -60,6 +68,7 @@ export default function ReimbursementReport() {
         const e = await apiFetch('/api/employees?lite=1')
         setEmployees(e)
         apiFetch('/api/reports/reimbursement/divisions').then(setDivisions).catch(() => {})
+        apiFetch('/api/reports/reimbursement/org').then(setOrg).catch(() => {})
       } catch (err) {
         setError(err.message)
       }
@@ -204,7 +213,7 @@ export default function ReimbursementReport() {
     if (key === 'regions') return [...(r.regions || [])].join(', ')
     return r[key]
   }
-  const baseList = view === 'employees' ? byEmployee : visibleRows
+  const baseList = view === 'employees' || view === 'groups' ? byEmployee : visibleRows
   const list = !sort.key ? baseList : [...baseList].sort((a, b) => {
     const x = sortValue(a, sort.key), y = sortValue(b, sort.key)
     const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x ?? '').localeCompare(String(y ?? ''), 'ka')
@@ -217,6 +226,39 @@ export default function ReimbursementReport() {
   const safePage = Math.min(page, pageCount - 1)
   const pageRows = list.slice(safePage * PAGE, safePage * PAGE + PAGE)
   useEffect(() => { setPage(0) }, [rows, search, view])
+
+  // byGroups: division block (head first) -> group (group head first) -> reps, with subtotals
+  const G = GR_TXT[locale] || GR_TXT.en
+  const grouped = useMemo(() => {
+    if (view !== 'groups') return []
+    const blocks = new Map()
+    const blockMeta = new Map((org?.blocks || []).map((b) => [b.key, b]))
+    const r2 = (n) => Math.round(n * 100) / 100
+    list.forEach((r, idx) => {
+      const p = (r.employeeId && org?.people?.[r.employeeId]) || { block: 'other', group: '', groupName: '', rank: 2, groupOrder: 9999 }
+      const meta = blockMeta.get(p.block)
+      if (!blocks.has(p.block)) blocks.set(p.block, { key: p.block, title: meta?.title || G.other, order: meta ? meta.order : 9999, heads: [], groups: new Map(), total: 0, count: 0 })
+      const b = blocks.get(p.block)
+      b.total += r.amount || 0
+      b.count++
+      if (p.rank === 0) { b.heads.push(r); return }
+      const gk = p.group || '_none'
+      if (!b.groups.has(gk)) b.groups.set(gk, { key: gk, name: p.groupName || G.noGroup, order: p.group ? p.groupOrder : 9999, rows: [], total: 0 })
+      const g = b.groups.get(gk)
+      g.rows.push({ r, rank: p.rank, idx })
+      g.total += r.amount || 0
+    })
+    return [...blocks.values()].sort((a, b) => a.order - b.order).map((b) => ({
+      ...b,
+      total: r2(b.total),
+      groups: [...b.groups.values()].sort((a, c) => a.order - c.order).map((g) => ({
+        ...g,
+        total: r2(g.total),
+        // group head first, then the list order (amount, or the column you sorted by)
+        rows: g.rows.sort((a, c) => a.rank - c.rank || a.idx - c.idx).map((x) => x.r),
+      })),
+    }))
+  }, [view, list, org, G])
 
   return (
     <div className="reimbursement-report">
@@ -315,6 +357,7 @@ export default function ReimbursementReport() {
         <div className="reimb-view-toggle" role="tablist">
           <button type="button" className={view === 'details' ? 'active' : ''} onClick={() => setView('details')}>{t('reimbursement.viewDetails')}</button>
           <button type="button" className={view === 'employees' ? 'active' : ''} onClick={() => setView('employees')}>{t('reimbursement.viewByEmployee')}</button>
+          <button type="button" className={view === 'groups' ? 'active' : ''} onClick={() => setView('groups')}>{G.view}</button>
         </div>
       )}
 
@@ -355,7 +398,25 @@ export default function ReimbursementReport() {
               </tr>
             </thead>
             <tbody>
-              {pageRows.map((r, i) => (
+              {view === 'groups' ? grouped.map((b) => (
+                <GroupBlock key={b.key} b={b} G={G} empRow={(r, k, cls) => (
+                  <tr key={k} className={cls}>
+                    <td className="reimb-strong">{r.employeeName}</td>
+                    <td>{[...r.regions].join(', ')}</td>
+                    <td>{r.days}</td>
+                    <td>{fmtDate(r.first)} – {fmtDate(r.last)}</td>
+                    <td className="reimbursement-amount reimb-strong">
+                      <ReimbEditCell
+                        row={r}
+                        month={editMonth?.ym}
+                        canEdit={!!editMonth?.canEdit && !!r.employeeId}
+                        locale={locale}
+                        onChange={(id, e) => setEdits((x) => { const n = { ...x }; if (e) n[id] = e; else delete n[id]; return n })}
+                      />
+                    </td>
+                  </tr>
+                )} />
+              )) : pageRows.map((r, i) => (
                 <tr key={i}>
                   <td className="reimb-strong">{r.employeeName}</td>
                   <td>{[...r.regions].join(', ')}</td>
@@ -380,7 +441,7 @@ export default function ReimbursementReport() {
         )}
       </div>
 
-      {pageCount > 1 && (
+      {pageCount > 1 && view !== 'groups' && (
         <div className="reimb-pagination">
           <button type="button" onClick={() => setPage(0)} disabled={safePage === 0}>«</button>
           <button type="button" onClick={() => setPage(safePage - 1)} disabled={safePage === 0}>‹</button>
@@ -390,5 +451,26 @@ export default function ReimbursementReport() {
         </div>
       )}
     </div>
+  )
+}
+
+// byGroups: one division block -> its head(s), then each group with its subtotal
+function GroupBlock({ b, G, empRow }) {
+  const money = (n) => `${(Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })} ₾`
+  return (
+    <>
+      <tr className="reimb-block-row">
+        <td colSpan={4}>{b.title} <span className="reimb-block-count">· {b.count} {G.people}</span></td>
+        <td className="reimbursement-amount">{money(b.total)}</td>
+      </tr>
+      {b.heads.map((r, i) => empRow(r, `h${i}`, 'reimb-head-row'))}
+      {b.groups.map((g) => [
+        <tr key={`g-${g.key}`} className="reimb-group-row">
+          <td colSpan={4}>{g.name} <span className="reimb-block-count">· {g.rows.length}</span></td>
+          <td className="reimbursement-amount">{money(g.total)}</td>
+        </tr>,
+        ...g.rows.map((r, i) => empRow(r, `${g.key}-${i}`, '')),
+      ])}
+    </>
   )
 }

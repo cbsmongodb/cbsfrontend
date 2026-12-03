@@ -183,3 +183,14 @@
 .reimb-sortable::after { margin-left: 6px; font-size: 11px; color: #94a3b8; content: "↕"; }
 .reimb-sortable[data-sort="asc"]::after { content: "▲"; color: #2f5fbf; }
 .reimb-sortable[data-sort="desc"]::after { content: "▼"; color: #2f5fbf; }
+
+/* byGroups view */
+.reimbursement-table .reimb-block-row td {
+  background: #1e3a68; color: #fff; font-weight: 800; font-size: 14px; padding-top: 12px; padding-bottom: 12px;
+}
+.reimbursement-table .reimb-block-row .reimbursement-amount { color: #bbf7d0; }
+.reimbursement-table .reimb-group-row td {
+  background: #e8eef7; color: #1e3a68; font-weight: 800; font-size: 13px;
+}
+.reimbursement-table .reimb-head-row td { background: #fffbeb; }
+.reimb-block-count { font-weight: 500; opacity: 0.75; }
