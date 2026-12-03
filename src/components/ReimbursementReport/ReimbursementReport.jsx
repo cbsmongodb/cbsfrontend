@@ -9,6 +9,7 @@ import '@/components/ExcelExportButton/ExcelExportButton.css'
 import ReportLoader from '@/components/ReportLoader/ReportLoader'
 import { fmtDate } from '@/lib/date'
 import { FT_TXT } from '@/components/FixedTariffs/FixedTariffs'
+import ReimbEditCell, { RE_TXT } from './ReimbEditCell'
 
 const LOCALE_TAG = { ka: 'ka-GE', en: 'en-GB', ru: 'ru-RU' }
 const localeTag = (locale) => LOCALE_TAG[locale] || 'ka-GE'
@@ -45,6 +46,9 @@ export default function ReimbursementReport() {
   const [page, setPage] = useState(0)
 
   const [rows, setRows] = useState([])
+  // reimbEdit: corrected amounts of the loaded month { employeeId: edit }
+  const [edits, setEdits] = useState({})
+  const [editMonth, setEditMonth] = useState(null) // { ym, closed } when one whole month is loaded
   const [loading, setLoading] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [error, setError] = useState('')
@@ -82,6 +86,21 @@ export default function ReimbursementReport() {
       const data = await apiFetch(`/api/reports/reimbursement?${params}`)
       const fixedLabel = (FT_TXT[locale] || FT_TXT.en).label
       setRows((data || []).map((r) => (r.fixed ? { ...r, regionName: fixedLabel } : r)))
+      const ym = f.slice(0, 7)
+      const whole = monthRange(ym)
+      if (f === whole.from && tt === whole.to) {
+        try {
+          const e = await apiFetch(`/api/reports/reimbursement/edits?month=${ym}`)
+          setEdits(Object.fromEntries((e.edits || []).map((x) => [x.employee, x])))
+          setEditMonth({ ym, closed: !!e.closed })
+        } catch {
+          setEdits({})
+          setEditMonth(null)
+        }
+      } else {
+        setEdits({})
+        setEditMonth(null)
+      }
       setLoaded(true)
     } catch (err) {
       setError(err.message)
@@ -138,17 +157,23 @@ export default function ReimbursementReport() {
   }, [rows, search])
 
   const totals = useMemo(() => {
-    const totalAmount = visibleRows.reduce((sum, r) => sum + (r.amount || 0), 0)
+    let totalAmount = visibleRows.reduce((sum, r) => sum + (r.amount || 0), 0)
+    // corrected people count with their corrected amount
+    const perEmp = new Map()
+    visibleRows.forEach((r) => { if (r.employeeId) perEmp.set(r.employeeId, (perEmp.get(r.employeeId) || 0) + (r.amount || 0)) })
+    let edited = 0
+    perEmp.forEach((calc, id) => { if (edits[id]) { totalAmount += edits[id].amount - calc; edited++ } })
+    totalAmount = Math.round(totalAmount * 100) / 100
     const uniqueEmployees = new Set(visibleRows.map((r) => r.employeeName)).size
-    return { totalAmount, uniqueEmployees, rows: visibleRows.length }
-  }, [visibleRows])
+    return { totalAmount, uniqueEmployees, rows: visibleRows.length, edited }
+  }, [visibleRows, edits])
 
   // one line per person: total for the whole period
   const byEmployee = useMemo(() => {
     const m = new Map()
     visibleRows.forEach((r) => {
       const k = r.employeeId || r.employeeName
-      if (!m.has(k)) m.set(k, { employeeName: r.employeeName, days: 0, amount: 0, regions: new Set(), first: r.date, last: r.date })
+      if (!m.has(k)) m.set(k, { employeeId: r.employeeId, employeeName: r.employeeName, days: 0, amount: 0, regions: new Set(), first: r.date, last: r.date })
       const x = m.get(k)
       if (!r.fixed) x.days += 1 // a fixed-tariff month is not a visit day
       x.amount += r.amount || 0
@@ -156,8 +181,14 @@ export default function ReimbursementReport() {
       if (new Date(r.date) < new Date(x.first)) x.first = r.date
       if (new Date(r.date) > new Date(x.last)) x.last = r.date
     })
-    return [...m.values()].sort((a, b) => b.amount - a.amount || a.employeeName.localeCompare(b.employeeName))
-  }, [visibleRows])
+    return [...m.values()]
+      .map((x) => {
+        const calcAmount = Math.round(x.amount * 100) / 100
+        const edit = x.employeeId ? edits[x.employeeId] : null
+        return { ...x, calcAmount, edit, amount: edit ? edit.amount : calcAmount }
+      })
+      .sort((a, b) => b.amount - a.amount || a.employeeName.localeCompare(b.employeeName))
+  }, [visibleRows, edits])
 
   // pages of 50
   const PAGE = 50
@@ -271,6 +302,12 @@ export default function ReimbursementReport() {
             <span>{totals.uniqueEmployees}</span>
             <label>{t('common.employee')}</label>
           </div>
+          {totals.edited > 0 && (
+            <div className="reimbursement-summary-item">
+              <span>✎ {totals.edited}</span>
+              <label>{(RE_TXT[locale] || RE_TXT.en).edited}</label>
+            </div>
+          )}
         </div>
       )}
 
@@ -324,7 +361,15 @@ export default function ReimbursementReport() {
                   <td>{[...r.regions].join(', ')}</td>
                   <td>{r.days}</td>
                   <td>{fmtDate(r.first)} – {fmtDate(r.last)}</td>
-                  <td className="reimbursement-amount reimb-strong">{r.amount.toLocaleString('en-US')} ₾</td>
+                  <td className="reimbursement-amount reimb-strong">
+                    <ReimbEditCell
+                      row={r}
+                      month={editMonth?.ym}
+                      canEdit={!!editMonth?.closed && !!r.employeeId}
+                      locale={locale}
+                      onChange={(id, e) => setEdits((x) => { const n = { ...x }; if (e) n[id] = e; else delete n[id]; return n })}
+                    />
+                  </td>
                 </tr>
               ))}
               {loaded && pageRows.length === 0 && (
