@@ -12,6 +12,7 @@ import ReportLoader from '@/components/ReportLoader/ReportLoader'
 import ExcelExportButton from '@/components/ExcelExportButton/ExcelExportButton'
 import DateInput from '@/components/DateInput/DateInput'
 import { fmtDate } from '@/lib/date'
+import { kindLabel } from '@/components/BudgetNew/budgetBalance'
 
 function fmtMoney(n) {
   const num = Number(n) || 0
@@ -120,7 +121,7 @@ export default function BudgetsList() {
         tu('k169'), tu('k170'), tu('k171'), tu('k172'), tu('k173'), tu('k174'), tu('k098')],
       rows: all.map((row) => [
         row.date ? (() => { const d = new Date(new Date(row.date).getTime() + 4 * 3600e3); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())) })() : '',
-        row.doctorName || '', row.profileName || '', { value: String(row.uniqueNumber || ''), kind: 'text' }, row.hospitals || '',
+        kindLabel(row, locale) || '', row.profileName || '', { value: String(row.uniqueNumber || ''), kind: 'text' }, row.hospitals || '',
         row.employeeName || '', row.sectionName || '', row.groupName || '', row.regionName || '',
         n(row.payableAmt), n(row.paidAmount), n(row.advanceAmount), n(row.targetAmount), n(row.prescriptionAmt), n(row.salesAmount),
         row.isActive ? '✓' : '✗',
@@ -264,7 +265,7 @@ export default function BudgetsList() {
               <tr key={row._id}>
                 <td data-label={tu('k096')}>{row.date ? fmtDate(row.date) : '—'}</td>
                 <td data-label={tu('k049')} className={row.doctorIsBudgeted ? 'budgets-list-doctor-budgeted' : ''}>
-                  {row.doctorName}
+                  {kindLabel(row, locale)}
                 </td>
                 <td data-label={tu('k166')}>{row.profileName}</td>
                 <td data-label={tu('k167')}>{row.uniqueNumber}</td>

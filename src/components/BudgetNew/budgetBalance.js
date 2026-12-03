@@ -19,3 +19,24 @@ export function doctorBalance(computed, paid) {
 }
 
 export const balanceState = (n) => (n < 0 ? 'owe' : n > 0 ? 'ahead' : 'even')
+
+// budgetKind: instead of a doctor a budget can be for a conference, samples or other things
+// (no doctor -> no balance, nothing accrued). In the doctor picker they are the first options.
+export const KIND_TXT = {
+  ka: { conference: 'კონფერენცია', sample: 'ნიმუში', other: 'სხვადასხვა', note: 'ექიმის გარეშე — თანხა თანამშრომელზე ჩაიწერება' },
+  en: { conference: 'Conference', sample: 'Sample', other: 'Miscellaneous', note: 'No doctor — the amount goes on the employee' },
+  ru: { conference: 'Конференция', sample: 'Образец', other: 'Разное', note: 'Без врача — сумма записывается на сотрудника' },
+}
+export const KIND_PREFIX = 'kind:'
+export const isKindId = (id) => typeof id === 'string' && id.startsWith(KIND_PREFIX)
+export const kindOf = (id) => (isKindId(id) ? id.slice(KIND_PREFIX.length) : 'doctor')
+export function kindOptions(locale) {
+  const K = KIND_TXT[locale] || KIND_TXT.en
+  return ['conference', 'sample', 'other'].map((k) => ({ _id: KIND_PREFIX + k, name: `★ ${K[k]}`, isKind: true }))
+}
+// label for a row from the budgets list / allotment
+export function kindLabel(row, locale) {
+  const K = KIND_TXT[locale] || KIND_TXT.en
+  return row?.kind && row.kind !== 'doctor' ? K[row.kind] || row.doctorName : row?.doctorName
+}
+export const ZERO_COMPUTED = { advanceAmount: 0, salesAmount: 0, targetAmount: 0, prescriptionAmt: 0, payableAmt: 0, openingBalance: 0 }

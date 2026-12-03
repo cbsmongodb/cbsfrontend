@@ -10,7 +10,7 @@ import '../PrescriptionEdit/PrescriptionEdit.css'
 import './BudgetNew.css'
 import BudgetBulk from './BudgetBulk'
 import { useTranslations } from 'next-intl'
-import { BTXT, doctorBalance, balanceState } from './budgetBalance'
+import { BTXT, doctorBalance, balanceState, kindOptions, isKindId, kindOf, KIND_TXT, ZERO_COMPUTED, KIND_PREFIX } from './budgetBalance'
 import EntryInfo from './EntryInfo'
 
 function BudgetSingle() {
@@ -47,6 +47,8 @@ function BudgetSingle() {
   // budgetEditMode: /budgets/new?id=<budget> edits that budget
   const [editId, setEditId] = useState('')
   const B = BTXT[locale] || BTXT.en
+  const K = KIND_TXT[locale] || KIND_TXT.en
+  const special = isKindId(doctorId)
   const bal = doctorBalance(computed, paidAmount)
 
   useEffect(() => {
@@ -56,7 +58,7 @@ function BudgetSingle() {
     apiFetch(`/api/budgets/${id}`)
       .then((b) => {
         setEmployeeId(String(b.employee?._id || b.employee || ''))
-        setDoctorId(String(b.doctor?._id || b.doctor || ''))
+        setDoctorId(b.kind && b.kind !== 'doctor' ? KIND_PREFIX + b.kind : String(b.doctor?._id || b.doctor || ''))
         if (b.date) {
           const d = new Date(new Date(b.date).getTime() + 12 * 3600e3)
           const p = (x) => String(x).padStart(2, '0')
@@ -74,13 +76,14 @@ function BudgetSingle() {
     Promise.all([apiFetch('/api/employees?lite=1'), apiFetch('/api/doctors?lite=1')])
       .then(([e, d]) => {
         setEmployees(e)
-        setDoctors(d)
+        setDoctors([...kindOptions(locale), ...(d || [])])
       })
       .catch((err) => setError(err.message))
   }, [])
 
   useEffect(() => {
     if (!employeeId || !doctorId || !date) return
+    if (isKindId(doctorId)) { setComputed({ ...ZERO_COMPUTED }); return }
     setComputing(true)
     setError('')
     const params = new URLSearchParams({ employee: employeeId, doctor: doctorId, date })
@@ -107,7 +110,8 @@ function BudgetSingle() {
         method: editId ? 'PUT' : 'POST',
         body: JSON.stringify({
           employee: employeeId,
-          doctor: doctorId,
+          kind: kindOf(doctorId),
+          doctor: isKindId(doctorId) ? null : doctorId,
           date,
           isActive,
           paidAmount: parseFloat(paidAmount) || 0,
@@ -172,7 +176,8 @@ function BudgetSingle() {
               getLabel={formatDoctorLabel}
               placeholder={tu('k109')}
             />
-            {employeeId && doctorId && <EntryInfo computed={computed} computing={computing} />}
+            {special && <small className="budgetnew-balance-note">{K.note}</small>}
+            {employeeId && doctorId && !special && <EntryInfo computed={computed} computing={computing} />}
           </div>
         </div>
 
@@ -190,7 +195,7 @@ function BudgetSingle() {
               />
             </div>
           </div>
-          <div className="prescedit-field budgetnew-auto-field budgetnew-balance-field">
+          {!special && <div className="prescedit-field budgetnew-auto-field budgetnew-balance-field">
             <label>{B.balance}</label>
             <div className={`budgetnew-amount-readonly budgetnew-balance is-${balanceState(bal.balance)}`}>
               {computing ? <span className="btn-spinner" aria-hidden="true" /> : bal.balance}
@@ -201,10 +206,10 @@ function BudgetSingle() {
                 {B[balanceState(bal.balance)]} · {B.fromPrev}: {bal.opening}
               </small>
             )}
-          </div>
+          </div>}
         </div>
 
-        <div className="prescedit-fields budgetnew-amounts-row budgetnew-two">
+        {!special && <div className="prescedit-fields budgetnew-amounts-row budgetnew-two">
           <div className="prescedit-field budgetnew-auto-field">
             <label>{B.toPay}</label>
             <div className="budgetnew-amount-readonly">
@@ -219,7 +224,7 @@ function BudgetSingle() {
               <svg className="budgetnew-lock" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" strokeWidth="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" strokeWidth="2"/></svg>
             </div>
           </div>
-        </div>
+        </div>}
 
         <label className="prescedit-status-toggle">
           <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />

@@ -13,7 +13,7 @@ import MonthSelect from '@/components/MonthSelect/MonthSelect'
 import '../PrescriptionEdit/PrescriptionEdit.css'
 import './BudgetNew.css'
 import './BudgetBulk.css'
-import { BTXT, doctorBalance, balanceState } from './budgetBalance'
+import { BTXT, doctorBalance, balanceState, kindOptions, isKindId, kindOf, KIND_TXT, ZERO_COMPUTED } from './budgetBalance'
 import EntryInfo from './EntryInfo'
 
 const TXT = {
@@ -37,6 +37,7 @@ export default function BudgetBulk() {
   const { locale } = useParams()
   const L = TXT[locale] || TXT.en
   const B = BTXT[locale] || BTXT.en
+  const K = KIND_TXT[locale] || KIND_TXT.en
   const router = useRouter()
   const uid = useRef(0)
   const nextKey = () => ++uid.current
@@ -57,7 +58,7 @@ export default function BudgetBulk() {
 
   useEffect(() => {
     Promise.all([apiFetch('/api/employees?lite=1'), apiFetch('/api/doctors?lite=1')])
-      .then(([e, d]) => { setEmployees(e); setDoctors(d) })
+      .then(([e, d]) => { setEmployees(e); setDoctors([...kindOptions(locale), ...(d || [])]) })
       .catch((err) => setError(err.message))
   }, [])
 
@@ -74,6 +75,7 @@ export default function BudgetBulk() {
       if (!b.employeeId || !r.doctorId || r.saved) return
       const sig = `${b.employeeId}|${r.doctorId}|${date}`
       if (r.sig === sig) return
+      if (isKindId(r.doctorId)) { patchRow(b.key, r.key, { sig, computing: false, computed: { ...ZERO_COMPUTED }, err: '' }); return }
       patchRow(b.key, r.key, { sig, computing: true, computed: null, err: '' })
       const params = new URLSearchParams({ employee: b.employeeId, doctor: r.doctorId, date })
       apiFetch(`/api/budgets/compute-amounts?${params}`)
@@ -107,8 +109,8 @@ export default function BudgetBulk() {
   const addBlock = () => setBlocks((bs) => [...bs, newBlock()])
   const removeBlock = (bKey) => setBlocks((bs) => (bs.length > 1 ? bs.filter((b) => b.key !== bKey) : [newBlock()]))
 
-  const isDup = (b, r) => !!r.doctorId && b.rows.some((x) => x.key !== r.key && x.doctorId === r.doctorId)
-  const hasBudget = (b, r) => !!r.doctorId && !!existing[`${b.employeeId}|${date}`]?.has(String(r.doctorId))
+  const isDup = (b, r) => !!r.doctorId && !isKindId(r.doctorId) && b.rows.some((x) => x.key !== r.key && x.doctorId === r.doctorId)
+  const hasBudget = (b, r) => !!r.doctorId && !isKindId(r.doctorId) && !!existing[`${b.employeeId}|${date}`]?.has(String(r.doctorId))
 
   const pending = blocks.flatMap((b) => b.rows.filter((r) => b.employeeId && r.doctorId && !r.saved).map((r) => ({ b, r })))
   const totalPaid = pending.reduce((s, { r }) => s + (parseFloat(r.paid) || 0), 0)
@@ -132,7 +134,8 @@ export default function BudgetBulk() {
           method: 'POST',
           body: JSON.stringify({
             employee: b.employeeId,
-            doctor: r.doctorId,
+            kind: kindOf(r.doctorId),
+            doctor: isKindId(r.doctorId) ? null : r.doctorId,
             date,
             isActive: r.isActive,
             paidAmount: parseFloat(r.paid) || 0,
@@ -194,6 +197,7 @@ export default function BudgetBulk() {
               const has = hasBudget(b, r)
               const c = r.computed || {}
               const bal = doctorBalance(c, r.paid)
+              const special = isKindId(r.doctorId)
               return (
                 <div key={r.key} className={`bb-row ${r.saved ? 'is-saved' : ''} ${r.err || dup ? 'is-bad' : ''}`}>
                   <div className="prescedit-field budgetnew-input-field bb-doc">
@@ -206,7 +210,8 @@ export default function BudgetBulk() {
                       placeholder={tu('k109')}
                     />
                   </div>
-                  {r.computed?.entry && !r.computing && <div className="bb-info"><EntryInfo computed={r.computed} /></div>}
+                  {special && <div className="bb-info"><small className="budgetnew-balance-note">{K.note}</small></div>}
+                  {!special && r.computed?.entry && !r.computing && <div className="bb-info"><EntryInfo computed={r.computed} /></div>}
                   <div className="prescedit-field budgetnew-input-field bb-paid">
                     <label>{B.paid}</label>
                     <div className="budgetnew-amount-input">
@@ -222,14 +227,14 @@ export default function BudgetBulk() {
                       />
                     </div>
                   </div>
-                  <div className="bb-stats">
+                  {!special && <div className="bb-stats">
                     {[['balance', bal.balance, B.balance], ['toPay', bal.toPay, B.toPay], ['accrued', bal.accrued, B.accrued]].map(([k, v, label]) => (
                       <div key={k} className={`bb-stat${k === 'balance' && r.computed ? ` budgetnew-balance is-${balanceState(bal.balance)}` : ''}`} title={k === 'balance' && r.computed ? `${B[balanceState(bal.balance)]} · ${B.fromPrev}: ${bal.opening}` : undefined}>
                         <span className="bb-stat-label">{label || tu(k)}</span>
                         <span className="bb-stat-val">{r.computing ? <span className="btn-spinner" aria-hidden="true" /> : fmt(v)}<Lock /></span>
                       </div>
                     ))}
-                  </div>
+                  </div>}
                   <div className="bb-row-end">
                     <label className="prescedit-status-toggle bb-status" title={tu('k111')}>
                       <input type="checkbox" checked={r.isActive} disabled={r.saved} onChange={(e) => patchRow(b.key, r.key, { isActive: e.target.checked })} />

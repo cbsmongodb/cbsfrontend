@@ -8,6 +8,7 @@ import MonthSelect from '@/components/MonthSelect/MonthSelect'
 import './BudgetAllotment.css'
 import ExcelExportButton from '@/components/ExcelExportButton/ExcelExportButton'
 import ReportLoader from '@/components/ReportLoader/ReportLoader'
+import { kindLabel } from '@/components/BudgetNew/budgetBalance'
 
 const LOCALE_TAG = { ka: 'ka-GE', en: 'en-GB', ru: 'ru-RU' }
 const localeTag = (locale) => LOCALE_TAG[locale] || 'ka-GE'
@@ -165,7 +166,7 @@ export default function BudgetAllotment() {
         else if (groupId) params.set('group', groupId)
         else if (sectionId) params.set('section', sectionId)
         const result = await apiFetch(`/api/budgets/allotment?${params}`)
-        if (alive) setData(result)
+        if (alive) setData(result && { ...result, docs: (result.docs || []).map((r) => ({ ...r, doctorName: kindLabel(r, locale) })) })
       } catch (err) {
         if (alive) setError(err.message)
       } finally {
