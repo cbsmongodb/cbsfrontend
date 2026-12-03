@@ -1,0 +1,35 @@
+.ft-card {
+  margin: 24px 0 8px;
+  padding: 20px;
+  border: 1px solid var(--border, rgba(0, 0, 0, 0.1));
+  border-radius: 14px;
+  background: var(--card-bg, transparent);
+}
+.ft-head h2 { margin: 0 0 4px; font-size: 1.1rem; }
+.ft-head p { margin: 0 0 16px; opacity: 0.7; font-size: 0.9rem; }
+.ft-add { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 16px; }
+.ft-field { display: flex; flex-direction: column; gap: 6px; }
+.ft-field label { font-size: 0.85rem; opacity: 0.8; }
+.ft-emp { flex: 1 1 260px; min-width: 0; }
+.ft-amt { flex: 0 0 160px; }
+.ft-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ft-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--border, rgba(0, 0, 0, 0.08));
+}
+.ft-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.ft-val { display: flex; align-items: center; gap: 6px; }
+.ft-val input { width: 110px; text-align: right; }
+.ft-val small { opacity: 0.65; white-space: nowrap; }
+.ft-del {
+  border: none; background: transparent; cursor: pointer;
+  width: 30px; height: 30px; border-radius: 8px; opacity: 0.6;
+}
+.ft-del:hover { opacity: 1; background: rgba(220, 38, 38, 0.12); color: #dc2626; }
+.ft-empty { opacity: 0.6; margin: 0; }
+@media (max-width: 560px) {
+  .ft-amt { flex: 1 1 100%; }
+  .ft-add .btn { width: 100%; }
+  .ft-val input { width: 84px; }
+}

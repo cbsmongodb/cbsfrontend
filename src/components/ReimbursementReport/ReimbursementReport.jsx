@@ -8,6 +8,7 @@ import './ReimbursementReport.css'
 import '@/components/ExcelExportButton/ExcelExportButton.css'
 import ReportLoader from '@/components/ReportLoader/ReportLoader'
 import { fmtDate } from '@/lib/date'
+import { FT_TXT } from '@/components/FixedTariffs/FixedTariffs'
 
 const LOCALE_TAG = { ka: 'ka-GE', en: 'en-GB', ru: 'ru-RU' }
 const localeTag = (locale) => LOCALE_TAG[locale] || 'ka-GE'
@@ -79,7 +80,8 @@ export default function ReimbursementReport() {
       if (employeeId) params.set('employee', employeeId)
       if (divisionId) params.set('division', divisionId)
       const data = await apiFetch(`/api/reports/reimbursement?${params}`)
-      setRows(data)
+      const fixedLabel = (FT_TXT[locale] || FT_TXT.en).label
+      setRows((data || []).map((r) => (r.fixed ? { ...r, regionName: fixedLabel } : r)))
       setLoaded(true)
     } catch (err) {
       setError(err.message)
@@ -148,7 +150,7 @@ export default function ReimbursementReport() {
       const k = r.employeeId || r.employeeName
       if (!m.has(k)) m.set(k, { employeeName: r.employeeName, days: 0, amount: 0, regions: new Set(), first: r.date, last: r.date })
       const x = m.get(k)
-      x.days += 1
+      if (!r.fixed) x.days += 1 // a fixed-tariff month is not a visit day
       x.amount += r.amount || 0
       if (r.regionName) x.regions.add(r.regionName)
       if (new Date(r.date) < new Date(x.first)) x.first = r.date
