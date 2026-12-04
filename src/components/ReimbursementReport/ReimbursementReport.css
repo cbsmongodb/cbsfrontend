@@ -185,14 +185,14 @@
 .reimb-sortable[data-sort="desc"]::after { content: "▼"; color: #2f5fbf; }
 
 /* byGroups view */
-.reimbursement-table .reimb-block-row td {
+.reimbursement-table-scroll .reimbursement-table tbody tr.reimb-block-row td {
   background: #1e3a68; color: #fff; font-weight: 800; font-size: 14px; padding-top: 12px; padding-bottom: 12px;
 }
-.reimbursement-table .reimb-block-row .reimbursement-amount { color: #bbf7d0; }
-.reimbursement-table .reimb-group-row td {
+.reimbursement-table-scroll .reimbursement-table tbody tr.reimb-block-row td.reimbursement-amount { color: #bbf7d0; }
+.reimbursement-table-scroll .reimbursement-table tbody tr.reimb-group-row td {
   background: #e8eef7; color: #1e3a68; font-weight: 800; font-size: 13px;
 }
-.reimbursement-table .reimb-head-row td { background: #fffbeb; }
+.reimbursement-table-scroll .reimbursement-table tbody tr.reimb-head-row td { background: #fffbeb; }
 .reimb-block-count { font-weight: 500; opacity: 0.75; }
 
 /* byGroups Excel button (inside the view toggle) */
