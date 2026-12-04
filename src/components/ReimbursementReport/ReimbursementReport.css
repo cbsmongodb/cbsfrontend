@@ -194,3 +194,12 @@
 }
 .reimbursement-table .reimb-head-row td { background: #fffbeb; }
 .reimb-block-count { font-weight: 500; opacity: 0.75; }
+
+/* byGroups Excel button (inside the view toggle) */
+.reimb-view-toggle .reimb-groups-excel {
+  display: inline-flex; align-items: center; gap: 6px; margin-left: 6px;
+  background: #fff; color: #14532d; border: 1px solid #bbf7d0;
+}
+.reimb-view-toggle .reimb-groups-excel:hover:not(:disabled) { background: #f0fdf4; border-color: #1D7A45; }
+.reimb-view-toggle .reimb-groups-excel:disabled { opacity: 0.6; cursor: default; }
+@media (max-width: 640px) { .reimb-view-toggle { flex-wrap: wrap; } }

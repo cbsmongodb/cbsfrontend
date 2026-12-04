@@ -10,15 +10,19 @@ import ReportLoader from '@/components/ReportLoader/ReportLoader'
 import { fmtDate } from '@/lib/date'
 import { FT_TXT } from '@/components/FixedTariffs/FixedTariffs'
 import ReimbEditCell, { RE_TXT } from './ReimbEditCell'
+import { exportReimbGroupsXlsx } from '@/lib/reimbGroupsExcel'
 
 const LOCALE_TAG = { ka: 'ka-GE', en: 'en-GB', ru: 'ru-RU' }
 const localeTag = (locale) => LOCALE_TAG[locale] || 'ka-GE'
 
 // byGroups: texts of the "by groups" view
 const GR_TXT = {
-  ka: { view: 'ჯგუფების მიხედვით', other: 'სხვა', head: 'დივიზიონის ხელმძღვანელი', noGroup: 'ჯგუფის გარეშე', people: 'კაცი' },
-  en: { view: 'By groups', other: 'Other', head: 'Division head', noGroup: 'No group', people: 'people' },
-  ru: { view: 'По группам', other: 'Другие', head: 'Руководитель дивизиона', noGroup: 'Без группы', people: 'чел.' },
+  ka: { view: 'ჯგუფების მიხედვით', other: 'სხვა', head: 'დივიზიონის ხელმძღვანელი', noGroup: 'ჯგუფის გარეშე', people: 'კაცი',
+    excel: 'Excel ჯგუფებით', title: 'ანაზღაურება ჯგუფების მიხედვით', employee: 'თანამშრომელი', group: 'ჯგუფი', division: 'დივიზიონი', regions: 'რეგიონები', days: 'დღე', period: 'პერიოდი', calculated: 'გამოთვლილი', toPay: 'გადასახდელი', note: 'შენიშვნა', edited: 'რედაქტირებული', total: 'სულ' },
+  en: { view: 'By groups', other: 'Other', head: 'Division head', noGroup: 'No group', people: 'people',
+    excel: 'Excel by groups', title: 'Reimbursement by groups', employee: 'Employee', group: 'Group', division: 'Division', regions: 'Regions', days: 'Days', period: 'Period', calculated: 'Calculated', toPay: 'To pay', note: 'Note', edited: 'Edited', total: 'Total' },
+  ru: { view: 'По группам', other: 'Другие', head: 'Руководитель дивизиона', noGroup: 'Без группы', people: 'чел.',
+    excel: 'Excel по группам', title: 'Возмещение по группам', employee: 'Сотрудник', group: 'Группа', division: 'Дивизион', regions: 'Регионы', days: 'Дни', period: 'Период', calculated: 'Рассчитано', toPay: 'К оплате', note: 'Примечание', edited: 'Изменено', total: 'Итого' },
 }
 
 const pad2 = (n) => String(n).padStart(2, '0')
@@ -260,6 +264,29 @@ export default function ReimbursementReport() {
     }))
   }, [view, list, org, G])
 
+  // byGroups Excel: exactly what the "by groups" view shows (edited amounts included)
+  const [groupsBusy, setGroupsBusy] = useState(false)
+  async function downloadGroups() {
+    setGroupsBusy(true)
+    try {
+      const month = new Date(`${(from || defaultFrom()).slice(0, 7)}-01T12:00:00`).toLocaleDateString(localeTag(locale), { month: 'long', year: 'numeric' })
+      const stamp = new Date().toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+      await exportReimbGroupsXlsx({
+        title: `${G.title} — ${month}`,
+        subtitle: `Global CBS · ${stamp}`,
+        fileName: `${G.title} ${(from || defaultFrom()).slice(0, 7)}`,
+        blocks: grouped,
+        T: G,
+        fmtDate,
+      })
+    } catch (e) {
+      console.error(e)
+      setError(e.message)
+    } finally {
+      setGroupsBusy(false)
+    }
+  }
+
   return (
     <div className="reimbursement-report">
       <div className="reimbursement-header">
@@ -358,6 +385,17 @@ export default function ReimbursementReport() {
           <button type="button" className={view === 'details' ? 'active' : ''} onClick={() => setView('details')}>{t('reimbursement.viewDetails')}</button>
           <button type="button" className={view === 'employees' ? 'active' : ''} onClick={() => setView('employees')}>{t('reimbursement.viewByEmployee')}</button>
           <button type="button" className={view === 'groups' ? 'active' : ''} onClick={() => setView('groups')}>{G.view}</button>
+          {view === 'groups' && grouped.length > 0 && (
+            <button type="button" className="reimb-groups-excel" onClick={downloadGroups} disabled={groupsBusy}>
+              {groupsBusy ? <span className="btn-spinner" aria-hidden="true" /> : (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="4" fill="#1D7A45" />
+                  <path d="M8 8l8 8M16 8l-8 8" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" />
+                </svg>
+              )}
+              <span>{G.excel}</span>
+            </button>
+          )}
         </div>
       )}
 
