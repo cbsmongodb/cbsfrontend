@@ -11,6 +11,7 @@ import ReportLoader from '@/components/ReportLoader/ReportLoader'
 import '@/components/ReimbursementReport/ReimbursementReport.css'
 import './VisitsReport.css'
 import DateInput from '@/components/DateInput/DateInput'
+import SearchableSelect from '@/components/ResourceTable/SearchableSelect'
 
 const TAG = { ka: 'ka-GE', en: 'en-GB', ru: 'ru-RU' }
 const pad2 = (n) => String(n).padStart(2, '0')
@@ -29,6 +30,9 @@ export default function VisitsReport() {
   const [to, setTo] = useState(today())
   const [divisionId, setDivisionId] = useState('')
   const [divisions, setDivisions] = useState([])
+  // one employee filter (empty = everyone)
+  const [employeeId, setEmployeeId] = useState('')
+  const [employees, setEmployees] = useState([])
   const [data, setData] = useState(null)
   const PAGE = 30
   const [loading, setLoading] = useState(false)
@@ -36,6 +40,7 @@ export default function VisitsReport() {
 
   useEffect(() => {
     apiFetch('/api/reports/visits/divisions').then(setDivisions).catch(() => {})
+    apiFetch('/api/reports/visits/employees').then(setEmployees).catch(() => {})
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -43,11 +48,12 @@ export default function VisitsReport() {
   const query = (r) => {
     const p = new URLSearchParams({ from: r.from, to: r.to })
     if (r.divisionId) p.set('division', r.divisionId)
+    if (r.employeeId) p.set('employee', r.employeeId)
     return p
   }
 
   async function load(over = {}) {
-    const r = { from, to, divisionId, page: 1, ...over }
+    const r = { from, to, divisionId, employeeId, page: 1, ...over }
     if (!r.from || !r.to || r.from > r.to) { setError(v('badRange')); return }
     setLoading(true)
     setError('')
@@ -91,7 +97,7 @@ export default function VisitsReport() {
   }
 
   async function buildExcel() {
-    const p = query({ from, to, divisionId })
+    const p = query({ from, to, divisionId, employeeId })
     p.set('all', '1')
     const full = await apiFetch(`/api/reports/visits?${p}`)
     const allDays = toDays(full.rows)
@@ -122,6 +128,16 @@ export default function VisitsReport() {
           <div className="reimbursement-field">
             <label>{t('common.endDate')}</label>
             <DateInput  className="field-input" value={to} onChange={(e) => setTo(e.target.value)} />
+          </div>
+          <div className="reimbursement-field">
+            <label>{t('common.employee')}</label>
+            <SearchableSelect
+              options={employees}
+              value={employeeId}
+              onChange={(val) => { setEmployeeId(val || ''); load({ employeeId: val || '' }) }}
+              getLabel={(o) => o.name}
+              placeholder={t('common.all')}
+            />
           </div>
           <button type="button" className="btn reimbursement-search-btn" onClick={() => load()} disabled={loading}>
             <span>{loading ? <span className="btn-spinner" aria-hidden="true" /> : t('common.search')}</span>
