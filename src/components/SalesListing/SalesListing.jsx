@@ -27,6 +27,14 @@ function monthValueToPeriod(monthValue) {
   const [yyyy, mm] = monthValue.split('-')
   return `${mm}/${yyyy}`
 }
+// doctor-level columns (issued / planned budget, difference, balances): one number per doctor,
+// repeated on every drug row in the database -> shown only on the doctor's first row
+const doctorKey = (it) => `${it.employee?._id || it.employee}|${it.doctor?._id || it.doctor}|${it.period}`
+function firstRowsOfDoctors(list) {
+  const seen = new Set()
+  return list.map((it) => { const k = doctorKey(it); if (seen.has(k)) return false; seen.add(k); return true })
+}
+
 function fmt(n) {
   if (n == null) return '—'
   return Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })
@@ -175,6 +183,7 @@ export default function SalesListing() {
       last = Math.max(1, Math.ceil((d.count || 0) / 500))
       pg += 1
     } while (pg <= last)
+    const firstOfDoctor = firstRowsOfDoctors(rows)
     const N = (v) => ({ value: Number(v) || 0, kind: 'number' })
     const money = (v) => ({ value: Math.round((Number(v) || 0) * 100) / 100, kind: 'money' })
     return {
@@ -183,7 +192,9 @@ export default function SalesListing() {
         tu('planCol'), tu('k064'), tu('pharmacyCol'), tu('bonusCol'), tu('k080'),
         tu('k081'), tu('k051'), tu('k057'), tu('k058'), tu('k082'), tu('k083'), tu('k084'),
       ],
-      rows: rows.map((it) => {
+      rows: rows.map((it, idx) => {
+        const first = firstOfDoctor[idx]
+        const once = (v) => (first ? money(v) : '')
         const pharmacy = ph[`${it.employee?._id || it.employee}:${it.drug?._id}`]
         return [
           personName(it.employee),
@@ -195,8 +206,8 @@ export default function SalesListing() {
           N(it.quota), N(it.prescription), pharmacy != null ? N(pharmacy) : '—',
           money(it.budget),
           { value: Number(it.coefficient) || 0, kind: 'pct' },
-          money(it.totalBudget), money(it.issuedBudget), money(it.plannedBudget), money(it.difference),
-          money(it.analysisOfPreviousMonth), money(it.budgetCalculation), money(it.analysisOfCurrentMonth),
+          money(it.totalBudget), once(it.issuedBudget), once(it.plannedBudget), once(it.difference),
+          once(it.analysisOfPreviousMonth), once(it.budgetCalculation), once(it.analysisOfCurrentMonth),
         ]
       }),
     }
@@ -211,6 +222,7 @@ export default function SalesListing() {
   function resetAll() { setSection(''); setGroup(''); setDrug(''); setQInput(''); if (!onlySelf) setEmployeeId(ALL) }
 
   const items = data?.items || []
+  const firstOfDoctorOnPage = firstRowsOfDoctors(items)
   const count = data?.count || 0
   const pages = Math.max(1, Math.ceil(count / size))
   const showRep = employeeId === ALL
@@ -409,6 +421,8 @@ export default function SalesListing() {
               <tbody>
                 {items.map((item, i) => {
                   const ph = pharmacy[`${item.employee?._id || item.employee}:${item.drug?._id}`]
+                  const first = firstOfDoctorOnPage[i]
+                  const once = (v, cls = '') => <td className={`n${cls}`}>{first ? fmt(v) : ''}</td>
                   return (
                     <tr key={item._id}>
                       <td className="sl-sticky sl-num">{(page - 1) * size + i + 1}</td>
@@ -432,12 +446,12 @@ export default function SalesListing() {
                       <td className="n">{fmtPercent(item.coefficient)}</td>
                       <td className="n strong">{fmt(item.totalBudget)}</td>
                       <td className="sales-listing-how">{fmt(item.prescription)} × {fmt(item.budget)} ₾ × {fmtPercent(item.coefficient)} = {fmt(item.totalBudget)} ₾</td>
-                      <td className="n">{fmt(item.issuedBudget)}</td>
-                      <td className="n">{fmt(item.plannedBudget)}</td>
-                      <td className={`n${item.difference < 0 ? ' negative' : ''}`}>{fmt(item.difference)}</td>
-                      <td className="n">{fmt(item.analysisOfPreviousMonth)}</td>
-                      <td className={`n${item.budgetCalculation < 0 ? ' negative' : ''}`}>{fmt(item.budgetCalculation)}</td>
-                      <td className="n">{fmt(item.analysisOfCurrentMonth)}</td>
+                      {once(item.issuedBudget)}
+                      {once(item.plannedBudget)}
+                      {once(item.difference, item.difference < 0 ? ' negative' : '')}
+                      {once(item.analysisOfPreviousMonth)}
+                      {once(item.budgetCalculation, item.budgetCalculation < 0 ? ' negative' : '')}
+                      {once(item.analysisOfCurrentMonth)}
                     </tr>
                   )
                 })}
